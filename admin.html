@@ -38,6 +38,26 @@
   .scroll{overflow-x:auto}
   .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#F2F2F7}
   .pill.sent{background:#E3F6EA;color:var(--ok)} .pill.failed{background:#FBE5E2;color:var(--err)}
+  input[type=text],input[type=number],input[type=date]{height:42px;border:0;border-radius:10px;background:#F2F2F7;padding:0 12px;font:inherit;font-size:15px;color:var(--ink);outline:none;width:100%}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:14px}
+  .grid .wide{grid-column:1/-1}
+  @media (max-width:720px){.grid{grid-template-columns:1fr}}
+  .daybar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .daybar input[type=date]{width:auto}
+  .btn.small{height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+  .btn.on{background:var(--black);color:#fff;box-shadow:none}
+  .counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+  @media (max-width:720px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .count{background:#FFF7EE;border-radius:12px;padding:12px;text-align:center}
+  .count b{display:block;font-size:26px;font-weight:800}
+  .count span{font-size:12px;color:var(--muted);font-weight:700}
+  .totals{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+  .totals b{color:var(--ink)}
+  td.tick{text-align:center} th.tick{text-align:center}
+  td.tick input{width:20px;height:20px;cursor:pointer;accent-color:var(--black)}
+  tr.cancelled td{color:#B1AAA2;text-decoration:line-through}
+  tr.cancelled td.tick{text-decoration:none}
+  a.wa{color:inherit}
 </style>
 </head>
 <body>
@@ -53,7 +73,7 @@
   <!-- Login -->
   <section class="card" id="loginCard">
     <h2>Sign in</h2>
-    <p class="hint">Only staff accounts added to the admins table can sign in.</p>
+    <p class="hint">Only the seller's admin account can sign in.</p>
     <form id="loginForm" class="row" style="margin-top:12px" autocomplete="on">
       <label class="field">Email<input type="email" id="email" required autocomplete="username"></label>
       <label class="field">Password<input type="password" id="password" required autocomplete="current-password"></label>
@@ -66,18 +86,61 @@
   <div id="adminArea" class="hidden" style="display:grid;gap:18px">
 
     <section class="card">
+      <h2>Pickup day</h2>
+      <p class="hint">Everything below is for this day: its menu, cooking count and orders. Students always order for tomorrow, until 7 PM tonight.</p>
+      <div class="daybar" style="margin-top:12px">
+        <input type="date" id="day" aria-label="Pickup day">
+        <button class="btn ghost small" type="button" id="dayToday">Today</button>
+        <button class="btn ghost small" type="button" id="dayTomorrow">Tomorrow</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Menu for <span id="menuDayLabel">—</span></h2>
+      <p class="hint" id="menuHint">Students see this menu on the order page the day before.</p>
+      <form id="menuForm" autocomplete="off">
+        <div class="grid">
+          <label class="field">Menu name<input type="text" id="mName" maxlength="80" required placeholder="Nasi lemak ayam"></label>
+          <label class="field">Pickup place<input type="text" id="mPlace" maxlength="80" required placeholder="Dorm 1 lobby"></label>
+          <label class="field wide">What's inside<input type="text" id="mItems" maxlength="200" placeholder="Rice, fried chicken, sambal, egg, cucumber"></label>
+          <label class="field">Price per bungkus (RM)<input type="number" id="mUnit" min="0" step="0.01" required placeholder="3.00"></label>
+          <label class="field">Portion limit for the day (optional)<input type="number" id="mMax" min="1" step="1" placeholder="No limit"></label>
+          <label class="field">Bundle: how many (optional)<input type="number" id="mBQty" min="2" step="1" placeholder="2"></label>
+          <label class="field">Bundle price (RM)<input type="number" id="mBPrice" min="0" step="0.01" placeholder="5.00"></label>
+        </div>
+        <p class="hint" id="pricePreview" style="margin-top:10px"></p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn dark" type="submit" id="menuSave">Save menu</button>
+        </div>
+      </form>
+      <p class="status" id="menuStatus" role="status" style="margin-top:10px"></p>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2>Cooking count</h2>
+          <p class="hint">Bungkus to prepare for each pickup slot. Cancelled orders are left out.</p>
+        </div>
+        <button class="btn ghost" id="refreshOrders" type="button">Refresh</button>
+      </div>
+      <div class="counts" id="counts"></div>
+      <div class="totals" id="totals"></div>
+    </section>
+
+    <section class="card">
       <div class="row" style="justify-content:space-between">
         <div>
           <h2>Orders</h2>
-          <p class="hint">Newest first. Customer details are personal data: do not share this page.</p>
+          <p class="hint">Tick each order as it is picked up and paid. Mark cancelled when a student messages you. Customer details are personal data: do not share this page.</p>
         </div>
-        <button class="btn ghost" id="refreshOrders" type="button">Refresh</button>
+        <button class="btn ghost" id="downloadCsv" type="button">Download list</button>
       </div>
       <p class="status" id="ordersStatus" role="status" style="margin:10px 0"></p>
       <div class="scroll">
         <table>
           <thead>
-            <tr><th>Order ID</th><th>Name</th><th>Phone</th><th>Bungkus</th><th>Pickup</th><th>Total</th><th>Date</th><th>SMS</th><th>Sheet</th></tr>
+            <tr><th>Order ID</th><th>Name</th><th>Phone</th><th>Bungkus</th><th>Pickup</th><th>Total</th><th class="tick">Picked up</th><th class="tick">Paid</th><th class="tick">Cancelled</th></tr>
           </thead>
           <tbody id="ordersBody"></tbody>
         </table>
@@ -165,27 +228,155 @@
     if (on) $('#who').textContent = session.user?.email || '';
   }
 
-  /* ---------- Orders ---------- */
-  async function loadOrders() {
-    setStatus($('#ordersStatus'), 'Loading…');
-    const r = await fetch(`${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=300`, { headers: authHeaders() });
-    if (r.status === 401 || r.status === 403) { setStatus($('#ordersStatus'), 'This account is not an admin.', 'err'); return; }
-    if (!r.ok) { setStatus($('#ordersStatus'), 'Could not load orders (' + r.status + ').', 'err'); return; }
-    const rows = await r.json();
-    $('#ordersBody').innerHTML = rows.length ? rows.map(o => `
-      <tr>
+  /* ---------- Pickup day (Malaysia time) ---------- */
+  const SLOTS = ['19:00', '19:30', '20:00', '20:30'];
+  const slotLabel = hm => { const [h, m] = hm.split(':').map(Number); return ((h + 11) % 12 + 1) + '.' + String(m).padStart(2, '0') + ' PM'; };
+  const mysDay = (offset = 0) => { const d = new Date(Date.now() + 8 * 3600e3); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
+  const niceDay = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const day = () => $('#day').value || mysDay(1);
+  let orders = [];
+
+  async function setDay(iso) {
+    $('#day').value = iso;
+    $('#dayToday').classList.toggle('on', iso === mysDay(0));
+    $('#dayTomorrow').classList.toggle('on', iso === mysDay(1));
+    $('#menuDayLabel').textContent = niceDay(iso);
+    await Promise.all([loadMenu(), loadOrders()]);
+  }
+
+  /* ---------- Menu ---------- */
+  function readMenuForm() {
+    const num = id => $(id).value.trim() === '' ? null : Number($(id).value);
+    return {
+      menu_date: day(),
+      name: $('#mName').value.trim(),
+      items: $('#mItems').value.trim(),
+      pickup_place: $('#mPlace').value.trim(),
+      unit_price_rm: num('#mUnit'),
+      bundle_qty: num('#mBQty'),
+      bundle_price_rm: num('#mBPrice'),
+      max_bungkus: num('#mMax')
+    };
+  }
+  function renderPricePreview() {
+    const m = readMenuForm();
+    if (m.unit_price_rm == null || isNaN(m.unit_price_rm)) { $('#pricePreview').textContent = ''; return; }
+    let t = 'Students see: ' + money(m.unit_price_rm) + ' / bungkus';
+    if (m.bundle_qty >= 2 && m.bundle_price_rm != null) t += ' · ' + m.bundle_qty + ' for ' + money(m.bundle_price_rm);
+    $('#pricePreview').textContent = t;
+  }
+  function fillMenuForm(m) {
+    $('#mName').value = m?.name ?? '';
+    $('#mItems').value = m?.items ?? '';
+    $('#mPlace').value = m?.pickup_place ?? '';
+    $('#mUnit').value = m?.unit_price_rm ?? '';
+    $('#mBQty').value = m?.bundle_qty ?? '';
+    $('#mBPrice').value = m?.bundle_price_rm ?? '';
+    $('#mMax').value = m?.max_bungkus ?? '';
+    renderPricePreview();
+  }
+  async function loadMenu() {
+    setStatus($('#menuStatus'), '');
+    const r = await fetch(`${CFG.url}/rest/v1/menus?select=*&menu_date=eq.${day()}`, { headers: authHeaders() });
+    if (!r.ok) { setStatus($('#menuStatus'), 'Could not load the menu (' + r.status + ').', 'err'); return; }
+    const m = (await r.json())[0];
+    if (m) {
+      fillMenuForm(m);
+      $('#menuHint').textContent = 'Posted. Students see it on the order page the day before. Change anything and save again.';
+    } else {
+      // Start from the latest menu so you only change what's new.
+      const last = await fetch(`${CFG.url}/rest/v1/menus?select=*&order=menu_date.desc&limit=1`, { headers: authHeaders() });
+      const prev = last.ok ? (await last.json())[0] : null;
+      fillMenuForm(prev ? { ...prev, max_bungkus: prev.max_bungkus } : null);
+      $('#menuHint').textContent = prev
+        ? 'Not posted yet. The form starts from your last menu: change what is new, then save.'
+        : 'Not posted yet. Fill in the menu and save. Students see it on the order page the day before.';
+    }
+  }
+  async function saveMenu() {
+    const m = readMenuForm();
+    if (!m.name) throw new Error('Enter the menu name.');
+    if (!m.pickup_place) throw new Error('Enter the pickup place.');
+    if (m.unit_price_rm == null || !(m.unit_price_rm >= 0)) throw new Error('Enter the price per bungkus.');
+    if ((m.bundle_qty == null) !== (m.bundle_price_rm == null)) throw new Error('For a bundle deal, fill in both how many and the bundle price. Leave both empty for no deal.');
+    if (m.bundle_qty != null && !(Number.isInteger(m.bundle_qty) && m.bundle_qty >= 2)) throw new Error('A bundle needs at least 2 bungkus.');
+    if (m.max_bungkus != null && !(Number.isInteger(m.max_bungkus) && m.max_bungkus >= 1)) throw new Error('The portion limit must be a whole number, or empty for no limit.');
+    const r = await fetch(`${CFG.url}/rest/v1/menus`, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ ...m, updated_at: new Date().toISOString() })
+    });
+    if (r.status === 401 || r.status === 403) throw new Error('This account is not an admin.');
+    if (!r.ok) throw new Error('Could not save the menu (' + r.status + ').');
+    $('#menuHint').textContent = 'Posted. Students see it on the order page the day before. Change anything and save again.';
+  }
+
+  /* ---------- Orders, ticks and cooking count ---------- */
+  function renderCounts() {
+    const live = orders.filter(o => !o.cancelled);
+    $('#counts').innerHTML = SLOTS.map(hm => {
+      const n = live.filter(o => o.pickup_time.slice(0, 5) === hm).reduce((s, o) => s + o.bungkus, 0);
+      return `<div class="count"><b>${n}</b><span>${slotLabel(hm)}</span></div>`;
+    }).join('');
+    const bk = live.reduce((s, o) => s + o.bungkus, 0);
+    const cash = live.reduce((s, o) => s + Number(o.total_rm), 0);
+    const paid = live.filter(o => o.paid).reduce((s, o) => s + Number(o.total_rm), 0);
+    const picked = live.filter(o => o.picked_up).length;
+    $('#totals').innerHTML =
+      `<span>Total <b>${bk} bungkus</b></span>` +
+      `<span>Orders <b>${live.length}</b></span>` +
+      `<span>Picked up <b>${picked} of ${live.length}</b></span>` +
+      `<span>Cash expected <b>${money(cash)}</b></span>` +
+      `<span>Paid so far <b>${money(paid)}</b></span>` +
+      (orders.length - live.length ? `<span>Cancelled <b>${orders.length - live.length}</b></span>` : '');
+  }
+  function renderOrders() {
+    $('#ordersBody').innerHTML = orders.length ? orders.map(o => `
+      <tr class="${o.cancelled ? 'cancelled' : ''}">
         <td><b>${esc(o.order_code)}</b></td>
         <td>${esc(o.customer_name)}</td>
-        <td>${esc(o.phone)}</td>
+        <td><a class="wa" href="https://wa.me/${esc(String(o.phone).replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener">${esc(o.phone)}</a></td>
         <td>${esc(o.bungkus)}</td>
-        <td>${esc(o.pickup_time.slice(0,5))} · ${esc(o.pickup_place)}</td>
+        <td>${esc(slotLabel(o.pickup_time.slice(0, 5)))} · ${esc(o.pickup_place)}</td>
         <td>${money(o.total_rm)}</td>
-        <td>${esc(o.order_date)}</td>
-        <td><span class="pill ${esc(o.sms_status)}">${esc(o.sms_status)}</span></td>
-        <td><span class="pill ${esc(o.sheet_status)}">${esc(o.sheet_status)}</span></td>
+        <td class="tick"><input type="checkbox" data-id="${esc(o.id)}" data-field="picked_up" ${o.picked_up ? 'checked' : ''} aria-label="Picked up ${esc(o.order_code)}"></td>
+        <td class="tick"><input type="checkbox" data-id="${esc(o.id)}" data-field="paid" ${o.paid ? 'checked' : ''} aria-label="Paid ${esc(o.order_code)}"></td>
+        <td class="tick"><input type="checkbox" data-id="${esc(o.id)}" data-field="cancelled" ${o.cancelled ? 'checked' : ''} aria-label="Cancelled ${esc(o.order_code)}"></td>
       </tr>`).join('')
-      : '<tr><td colspan="9" class="hint">No orders yet.</td></tr>';
-    setStatus($('#ordersStatus'), rows.length + ' order(s) loaded.', 'ok');
+      : '<tr><td colspan="9" class="hint">No orders for this day yet.</td></tr>';
+  }
+  async function loadOrders() {
+    setStatus($('#ordersStatus'), 'Loading…');
+    const r = await fetch(`${CFG.url}/rest/v1/orders?select=*&order_date=eq.${day()}&order=pickup_time.asc,created_at.asc`, { headers: authHeaders() });
+    if (r.status === 401 || r.status === 403) { setStatus($('#ordersStatus'), 'This account is not an admin.', 'err'); return; }
+    if (!r.ok) { setStatus($('#ordersStatus'), 'Could not load orders (' + r.status + ').', 'err'); return; }
+    orders = await r.json();
+    renderOrders();
+    renderCounts();
+    setStatus($('#ordersStatus'), orders.length + ' order(s) for ' + niceDay(day()) + '.', 'ok');
+  }
+  async function setTick(id, field, value) {
+    if (!(await refreshIfNeeded())) throw new Error('Your session ended. Please sign in again.');
+    const r = await fetch(`${CFG.url}/rest/v1/orders?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({ [field]: value })
+    });
+    if (!r.ok) throw new Error('Could not save the tick (' + r.status + ').');
+    const o = orders.find(x => x.id === id);
+    if (o) o[field] = value;
+  }
+  function downloadCsv() {
+    const head = ['Order ID', 'Name', 'Phone', 'Bungkus', 'Pickup time', 'Pickup place', 'Menu', 'Total (RM)', 'Picked up', 'Paid', 'Cancelled'];
+    const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = orders.map(o => [o.order_code, o.customer_name, o.phone, o.bungkus, slotLabel(o.pickup_time.slice(0, 5)), o.pickup_place, o.menu_name,
+      Number(o.total_rm).toFixed(2), o.picked_up ? 'yes' : '', o.paid ? 'yes' : '', o.cancelled ? 'yes' : '']);
+    const csv = '﻿' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `camfood-orders-${day()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   /* ---------- Photos ---------- */
@@ -248,7 +439,7 @@
       $('#password').value = '';
       setStatus($('#loginStatus'), '');
       showAdmin(true);
-      await Promise.all([loadOrders(), loadPhotoPreviews()]);
+      await Promise.all([setDay(mysDay(1)), loadPhotoPreviews()]);
     } catch (err) {
       setStatus($('#loginStatus'), err.message, 'err');
     } finally {
@@ -260,6 +451,47 @@
     if (await refreshIfNeeded()) loadOrders();
     else { showAdmin(false); setStatus($('#loginStatus'), 'Your session ended. Please sign in again.', 'err'); }
   });
+  async function withSession(fn) {
+    if (await refreshIfNeeded()) return fn();
+    showAdmin(false);
+    setStatus($('#loginStatus'), 'Your session ended. Please sign in again.', 'err');
+  }
+  $('#day').addEventListener('change', () => withSession(() => setDay(day())));
+  $('#dayToday').addEventListener('click', () => withSession(() => setDay(mysDay(0))));
+  $('#dayTomorrow').addEventListener('click', () => withSession(() => setDay(mysDay(1))));
+  ['#mUnit', '#mBQty', '#mBPrice'].forEach(id => $(id).addEventListener('input', renderPricePreview));
+  $('#menuForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#menuSave');
+    btn.disabled = true;
+    setStatus($('#menuStatus'), 'Saving…');
+    try {
+      if (!(await refreshIfNeeded())) throw new Error('Your session ended. Please sign in again.');
+      await saveMenu();
+      setStatus($('#menuStatus'), 'Menu saved for ' + niceDay(day()) + '. It shows on the order page now.', 'ok');
+    } catch (err) {
+      setStatus($('#menuStatus'), err.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#ordersBody').addEventListener('change', async e => {
+    const box = e.target.closest('input[type=checkbox][data-id]');
+    if (!box) return;
+    box.disabled = true;
+    try {
+      await setTick(box.dataset.id, box.dataset.field, box.checked);
+      if (box.dataset.field === 'cancelled') renderOrders();
+      renderCounts();
+      setStatus($('#ordersStatus'), 'Saved.', 'ok');
+    } catch (err) {
+      box.checked = !box.checked;
+      setStatus($('#ordersStatus'), err.message, 'err');
+    } finally {
+      box.disabled = false;
+    }
+  });
+  $('#downloadCsv').addEventListener('click', downloadCsv);
   document.querySelectorAll('input[type=file][data-slot]').forEach(input => {
     input.addEventListener('change', async () => {
       const file = input.files[0];
@@ -280,7 +512,7 @@
     try { session = JSON.parse(safeStore.get(KEY) || 'null'); } catch (e) { session = null; }
     if (session && await refreshIfNeeded()) {
       showAdmin(true);
-      await Promise.all([loadOrders(), loadPhotoPreviews()]);
+      await Promise.all([setDay(mysDay(1)), loadPhotoPreviews()]);
     }
   })();
 </script>

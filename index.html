@@ -195,7 +195,7 @@
     <!-- Below name: phone number -->
     <label class="box phone" id="f-phone">
       <span class="lbl">Phone</span>
-      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="6XX XXX XXX" aria-label="Phone number">
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="12 345 6789" aria-label="Phone number">
     </label>
 
     <!-- Slider: today's menu and coming soon. Swipe, drag, or use the arrow keys. -->
@@ -288,10 +288,9 @@
 
   /* =============== DAILY SETTINGS =============== */
   // The server sets the real price, pickup place and cutoff. These values only show on the page.
-  // Today's menu and prices are read from the 'CamFood Menu' Google Sheet (tab 'Menu', the row marked Active).
-  const MENU_SHEET_ID = '1Ez6pEU3tI60S7E4fxuou-mKRWifipk-jzJq-mQbpEHI';
-  let MENU = null;   // { name, items, unit, bundleQty, bundlePrice }
-  const PICKUP_PLACE = 'Dorm 1';
+  // The menu is posted from admin.html and saved in Supabase (menus table, one row per pickup day).
+  let MENU = null;   // { name, items, unit, bundleQty, bundlePrice, place }
+  let NEXT = null;   // the menu after tomorrow's, if already posted (shown on slide 2)
   const CUTOFF_HOUR = 19;      // last orders for tomorrow at 7pm Malaysia time, checked again on the server
   const MAX_BUNGKUS = 20;
   const PICKUP_SLOTS = ['19:00', '19:30', '20:00', '20:30'];
@@ -300,10 +299,21 @@
 
   const $ = s => document.querySelector(s);
   const money = n => 'RM ' + Number(n).toFixed(2);
-  const now = new Date();
   const mys = new Date(Date.now() + 8 * 3600e3);                 // Malaysia time
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const isoDay = d => d.toISOString().slice(0, 10);
+  const addDays = (d, n) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; };
+  const tomorrow = addDays(mys, 1);                                // orders are for tomorrow (Malaysia)
+  const TOMORROW = isoDay(tomorrow);
+  const ddmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const isClosed = mys.getUTCHours() >= CUTOFF_HOUR;
+  const pickupPlace = () => (MENU && MENU.place) || '—';
+  // Malaysian mobile: keeps the part after +60 (1 then 8 or 9 digits), so 011 numbers work.
+  function normalisePhone(raw) {
+    let d = String(raw || '').replace(/[^0-9]/g, '');
+    if (d.startsWith('60') && d.length >= 11) d = d.slice(2);
+    if (d.startsWith('0')) d = d.slice(1);
+    return /^1[0-9]{8,9}$/.test(d) ? d : null;
+  }
 
   /* ---------- Fit the 540x960 canvas to the window ---------- */
   function fit() {
@@ -329,9 +339,18 @@
     }
     $('#menuName').textContent = MENU.name;
     $('#menuItems').textContent = MENU.items;
-    const deal = MENU.bundleQty >= 1 ? ` · ${MENU.bundleQty} for ${money(MENU.bundlePrice)}` : '';
+    const deal = MENU.bundleQty >= 2 ? ` · ${MENU.bundleQty} for ${money(MENU.bundlePrice)}` : '';
     $('#menuPrice').textContent = money(MENU.unit) + ' / bungkus' + deal;
-    $('#soonDate').textContent = String(tomorrow.getDate()).padStart(2, '0') + '/' + String(tomorrow.getMonth() + 1).padStart(2, '0');
+  }
+  function renderNext() {
+    const p = document.querySelector('#screen-menu .slide:nth-child(2) .txt p');
+    if (NEXT) {
+      $('#soonDate').textContent = ddmm(NEXT.menu_date);
+      p.textContent = NEXT.name + (NEXT.items ? ' · ' + NEXT.items : '');
+    } else {
+      $('#soonDate').textContent = ddmm(isoDay(addDays(tomorrow, 1)));
+      p.textContent = 'The next menu is announced here each day.';
+    }
   }
   function buildOptions() {
     PICKUP_SLOTS.forEach(hm => {
@@ -342,30 +361,27 @@
     });
   }
 
-  /* ---------- Today's menu from the Google Sheet ---------- */
+  /* ---------- Tomorrow's menu from Supabase (posted in admin.html) ---------- */
   async function loadMenu() {
     try {
-      const r = await fetch(`https://docs.google.com/spreadsheets/d/${MENU_SHEET_ID}/gviz/tq?tqx=out:json&sheet=Menu`);
+      const r = await fetch(`${CFG.url}/rest/v1/menus?select=*&menu_date=gte.${TOMORROW}&order=menu_date.asc&limit=2`, { headers: REST_HEADERS });
       if (!r.ok) throw new Error('menu ' + r.status);
-      const text = await r.text();
-      const json = JSON.parse(text.slice(text.indexOf('(') + 1, text.lastIndexOf(')')));
-      const cols = json.table.cols.map(c => String(c.label || '').trim().toLowerCase());
-      const rows = json.table.rows.map(row => Object.fromEntries(row.c.map((c, i) => [cols[i], c ? c.v : null])));
-      const isOn = v => ['true', 'yes'].includes(String(v).trim().toLowerCase());
-      const active = rows.find(x => isOn(x['active']));
-      if (!active) throw new Error('no active menu');
-      MENU = {
-        name: String(active['menu name'] ?? ''),
-        items: String(active['items'] ?? ''),
-        unit: Number(active['unit price (rm)']),
-        bundleQty: Number(active['bundle qty']),
-        bundlePrice: Number(active['bundle price (rm)'])
-      };
-      if (!(MENU.unit >= 0)) throw new Error('bad unit price');
+      const rows = await r.json();
+      const m = rows.find(x => x.menu_date === TOMORROW);
+      NEXT = rows.find(x => x.menu_date > TOMORROW) || null;
+      MENU = m ? {
+        name: m.name,
+        items: m.items || '',
+        unit: Number(m.unit_price_rm),
+        bundleQty: m.bundle_qty == null ? 0 : Number(m.bundle_qty),
+        bundlePrice: Number(m.bundle_price_rm),
+        place: m.pickup_place
+      } : null;
     } catch (e) {
       MENU = null;
     }
     renderMenu();
+    renderNext();
     renderSummary();
     $('#placeBtn').disabled = !MENU || isClosed;
   }
@@ -438,7 +454,7 @@
   // Bundle price applies to each full bundle (e.g. 2 for RM5), the rest at the unit price.
   function menuTotal(n) {
     if (!MENU) return 0;
-    if (!(MENU.bundleQty >= 1)) return Math.round(n * MENU.unit * 100) / 100;
+    if (!(MENU.bundleQty >= 2)) return Math.round(n * MENU.unit * 100) / 100;
     const bundles = Math.floor(n / MENU.bundleQty);
     const rest = n % MENU.bundleQty;
     return Math.round((bundles * MENU.bundlePrice + rest * MENU.unit) * 100) / 100;
@@ -447,14 +463,14 @@
   function renderSummary() {
     const t = $('#time').value;
     $('#sBk').textContent = bungkus() + ' bungkus';
-    $('#sPick').textContent = PICKUP_PLACE + ' · ' + (t ? timeLabel(t) : 'pick a time');
+    $('#sPick').textContent = pickupPlace() + ' · ' + (t ? timeLabel(t) : 'pick a time');
     $('#sumTotal').textContent = money(total());
     $('#badge').textContent = bungkus();
   }
 
   const rules = {
     name: v => v.trim().length >= 3,
-    phone: v => /^[0-9]{9}$/.test(v.replace(/\s/g, ''))
+    phone: v => normalisePhone(v) !== null
   };
   function setInvalid(el, bad) { el.classList.toggle('invalid', bad); }
   function validate() {
@@ -518,7 +534,7 @@
   async function placeOrder() {
     if (saving) return;
     if (isClosed) { toast('Pre-order for tomorrow is closed'); return; }
-    if (!MENU) { toast("Today's menu is not ready yet"); return; }
+    if (!MENU) { toast("Tomorrow's menu is not ready yet"); return; }
     if (!validate()) {
       shakeBtn();
       toast('Fill in the highlighted fields');
@@ -535,7 +551,7 @@
         headers: { 'Content-Type': 'application/json', ...REST_HEADERS },
         body: JSON.stringify({
           name: $('#name').value.trim(),
-          phone: $('#phone').value.replace(/\s/g, ''),
+          phone: normalisePhone($('#phone').value),
           bungkus: bungkus(),
           pickup_time: $('#time').value
         })
@@ -545,7 +561,7 @@
 
       $('#pNo').textContent = j.order_code;
       $('#pName').textContent = $('#name').value.trim();
-      $('#pPhone').textContent = '+60 ' + $('#phone').value.replace(/\s/g, '');
+      $('#pPhone').textContent = '+60 ' + (j.phone || '').replace(/^\+60/, '');
       $('#pBungkus').textContent = j.bungkus + ' bungkus';
       $('#pWhen').textContent = 'Tomorrow, ' + j.pickup_time + ' · ' + j.pickup_place;
       $('#pTotal').textContent = money(j.total_rm);
