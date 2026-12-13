@@ -161,6 +161,26 @@
   .privacy a{color:inherit;font-weight:700}
   .ghost:active{transform:scale(.98)}
 
+  /* How to order: help button in the header and a welcome panel */
+  .help{position:absolute;left:400px;top:43px;width:44px;height:44px;border-radius:22px;background:rgba(255,255,255,.28);color:#fff;font-size:20px;font-weight:800;display:grid;place-items:center;z-index:1;transition:transform .15s,background .2s}
+  .help:hover{background:rgba(255,255,255,.4)}
+  .help:active{transform:scale(.92)}
+  .help:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .howto{position:absolute;inset:0;z-index:15;background:rgba(30,20,10,.45);display:flex;align-items:flex-end;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+  .howto.open{opacity:1;visibility:visible}
+  .howto-card{width:100%;background:#fff;border-radius:28px 28px 0 0;padding:30px 32px 32px;transform:translateY(40px);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .howto.open .howto-card{transform:none}
+  .howto-card h2{font-size:24px;font-weight:800;letter-spacing:-.4px}
+  .howto-card .intro{font-size:13px;color:var(--muted);line-height:1.5;margin-top:6px}
+  .steps{list-style:none;margin-top:18px;display:grid;gap:12px}
+  .steps li{display:flex;gap:14px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--muted)}
+  .steps li b{display:block;color:var(--ink);font-size:14px}
+  .steps .n{flex:0 0 30px;height:30px;border-radius:15px;background:linear-gradient(135deg,var(--orange),var(--yellow));color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
+  .notes{margin-top:16px;background:#FFF4E4;border-radius:14px;padding:12px 14px;font-size:12px;line-height:1.55;color:#8A4A12}
+  .notes b{color:#8A4A12}
+  .howto-card .cta-in{margin-top:18px;width:100%;height:54px;border-radius:14px;background:var(--black);color:#fff;font-size:16px;font-weight:700;transition:transform .15s}
+  .howto-card .cta-in:active{transform:scale(.98)}
+
   .toast{
     position:absolute;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
     background:var(--black);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;
@@ -190,6 +210,7 @@
       </svg>
       <span class="badge" id="badge">0</span>
     </button>
+    <button class="help" id="helpBtn" type="button" aria-label="How to order" aria-controls="howto">?</button>
 
     <!-- Top: student name -->
     <label class="box name" id="f-name">
@@ -265,7 +286,7 @@
         </div>
       </div>
       <h1 class="placed-title rise" style="animation-delay:1.1s">Pre-order received!</h1>
-      <p class="placed-sub rise" style="animation-delay:1.25s">Show your order number at the counter when you pick up.</p>
+      <p class="placed-sub rise" style="animation-delay:1.25s">📸 Screenshot this screen. Show it at pickup and pay cash.</p>
       <div class="receipt rise" style="animation-delay:1.4s">
         <div class="row"><span>Order ID</span><b id="pNo">—</b></div>
         <div class="row"><span>Name</span><b id="pName">—</b></div>
@@ -283,6 +304,22 @@
       </div>
     </div>
   </section>
+
+  <!-- ============ HOW TO ORDER (shown on first visit, and from the ? button) ============ -->
+  <div class="howto" id="howto" role="dialog" aria-modal="true" aria-labelledby="howtoTitle">
+    <div class="howto-card">
+      <h2 id="howtoTitle">Welcome to CamFood 🍱</h2>
+      <p class="intro">Pre-order tomorrow's dinner in under a minute. A new menu is posted every day, so you can order ahead and skip the queue. No app or login needed.</p>
+      <ol class="steps">
+        <li><span class="n">1</span><span><b>Check the menu</b>Swipe the photo to see tomorrow's menu, price and pickup place.</span></li>
+        <li><span class="n">2</span><span><b>Fill in your order</b>Your name, phone number, how many bungkus and a pickup time: 7.00, 7.30, 8.00 or 8.30 PM.</span></li>
+        <li><span class="n">3</span><span><b>Save and screenshot</b>Tap Save order, then screenshot the screen with your order ID.</span></li>
+        <li><span class="n">4</span><span><b>Pay cash at pickup</b>Show your screenshot at the pickup place in the app.</span></li>
+      </ol>
+      <p class="notes">⏰ <b>Orders for tomorrow close at 7 PM.</b><br>To change or cancel, tap the WhatsApp button after you order.</p>
+      <button class="cta-in" id="howtoClose" type="button">Start ordering</button>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -603,6 +640,22 @@
     show('menu');
   }
 
+  /* ---------- How to order ---------- */
+  const HOWTO_KEY = 'camfood-howto-seen';
+  function openHowto() {
+    $('#howto').classList.add('open');
+    setTimeout(() => $('#howtoClose').focus(), 50);
+  }
+  function closeHowto() {
+    $('#howto').classList.remove('open');
+    try { localStorage.setItem(HOWTO_KEY, '1'); } catch (e) {}
+    $('#helpBtn').focus();
+  }
+  $('#helpBtn').addEventListener('click', openHowto);
+  $('#howtoClose').addEventListener('click', closeHowto);
+  $('#howto').addEventListener('click', e => { if (e.target.id === 'howto') closeHowto(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#howto').classList.contains('open')) closeHowto(); });
+
   /* ---------- Events ---------- */
   $('#placeBtn').addEventListener('click', placeOrder);
   $('#again').addEventListener('click', resetForm);
@@ -627,6 +680,9 @@
     toast('Pre-order for tomorrow is closed');
   }
   show('menu');
+  let seen = false;
+  try { seen = localStorage.getItem(HOWTO_KEY) === '1'; } catch (e) {}
+  if (!seen) openHowto();
 </script>
 </body>
 </html>
