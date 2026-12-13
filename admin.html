@@ -148,6 +148,17 @@
     </section>
 
     <section class="card">
+      <h2>Your WhatsApp and poster</h2>
+      <p class="hint">Students tap "Message the seller" on their receipt to change or cancel an order. Leave the number empty to hide that button.</p>
+      <form id="waForm" class="row" style="margin-top:12px;align-items:end" autocomplete="off">
+        <label class="field" style="min-width:240px">WhatsApp number (+60)<input type="text" id="waNum" inputmode="tel" placeholder="13 833 6510"></label>
+        <button class="btn dark" type="submit" id="waSave">Save number</button>
+        <a class="btn ghost" href="poster.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Open QR poster</a>
+      </form>
+      <p class="status" id="waStatus" role="status" style="margin-top:10px"></p>
+    </section>
+
+    <section class="card">
       <h2>Slide photos</h2>
       <p class="hint">Each photo is cropped to 16:9, the same shape as the advert. Changes show on the pre-order page straight away.</p>
       <div class="photos" style="margin-top:14px">
@@ -386,6 +397,21 @@
     const map = Object.fromEntries((await r.json()).map(x => [x.key, x.value]));
     $('#prev1').src = map.photo_menu || 'assets/hero-food.jpg';
     $('#prev2').src = map.photo_soon || 'assets/nasi-lemak-ad.webp';
+    $('#waNum').value = map.whatsapp || '';
+  }
+  async function saveWhatsapp() {
+    let d = $('#waNum').value.replace(/[^0-9]/g, '');
+    if (d.startsWith('60') && d.length >= 11) d = d.slice(2);
+    if (d.startsWith('0')) d = d.slice(1);
+    if (d && !/^1[0-9]{8,9}$/.test(d)) throw new Error('Enter a Malaysian mobile number, such as 13 833 6510.');
+    const r = await fetch(`${CFG.url}/rest/v1/site_settings?key=eq.whatsapp`, {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({ value: d, updated_at: new Date().toISOString() })
+    });
+    if (!r.ok) throw new Error('Could not save the number (' + r.status + ').');
+    $('#waNum').value = d;
+    return d;
   }
   // Crop to 16:9 from the centre and compress to JPEG before upload.
   function cropToBlob(file) {
@@ -492,6 +518,14 @@
     }
   });
   $('#downloadCsv').addEventListener('click', downloadCsv);
+  $('#waForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      if (!(await refreshIfNeeded())) throw new Error('Your session ended. Please sign in again.');
+      const d = await saveWhatsapp();
+      setStatus($('#waStatus'), d ? 'Saved. Students now see the WhatsApp button on their receipt.' : 'Removed. The WhatsApp button is hidden.', 'ok');
+    } catch (err) { setStatus($('#waStatus'), err.message, 'err'); }
+  });
   document.querySelectorAll('input[type=file][data-slot]').forEach(input => {
     input.addEventListener('change', async () => {
       const file = input.files[0];

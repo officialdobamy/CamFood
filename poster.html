@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CamFood · QR poster</title>
+<style>
+  @page{size:A4;margin:0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1E1E1E;background:#EFE9E2}
+  .bar{max-width:210mm;margin:16px auto;display:flex;gap:10px;justify-content:center}
+  .bar button{height:42px;padding:0 18px;border:0;border-radius:12px;background:#262626;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .sheet{width:210mm;height:297mm;margin:0 auto 24px;background:#fff;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 20px rgba(60,40,10,.12)}
+  .top{background:linear-gradient(180deg,#FF9B50,#FFD95A);color:#fff;padding:22mm 18mm 16mm;text-align:center}
+  .brand{font-size:22mm;font-weight:800;letter-spacing:-.5mm;line-height:1}
+  .tag{font-size:8mm;font-weight:700;margin-top:5mm}
+  .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10mm 18mm;text-align:center}
+  .qr{width:110mm;height:110mm}
+  .qr img,.qr svg{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .scan{font-size:9mm;font-weight:800;margin-top:8mm}
+  .url{font-size:5mm;color:#6B655F;margin-top:3mm;word-break:break-all}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;padding:0 18mm 18mm}
+  .fact{background:#FFF4E4;border-radius:6mm;padding:6mm 4mm;text-align:center}
+  .fact b{display:block;font-size:7mm;font-weight:800}
+  .fact span{font-size:4.2mm;color:#6B655F;font-weight:600}
+  @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" onclick="window.print()">Print poster</button></div>
+<div class="sheet">
+  <div class="top">
+    <div class="brand">CamFood</div>
+    <div class="tag">Pre-order tomorrow's dinner</div>
+  </div>
+  <div class="mid">
+    <div class="qr" id="qr" role="img" aria-label="QR code to the CamFood order page"></div>
+    <div class="scan">Scan to order</div>
+    <div class="url" id="url"></div>
+  </div>
+  <div class="facts">
+    <div class="fact"><b>Before 7 PM</b><span>order for tomorrow</span></div>
+    <div class="fact"><b>7–8.30 PM</b><span>pick up next day</span></div>
+    <div class="fact"><b>Cash</b><span>pay at pickup</span></div>
+  </div>
+</div>
+<script src="assets/qrcode.js"></script>
+<script>
+  // Links to the order page on the same site this poster is opened from.
+  const target = new URL('./', location.href).href;
+  const qr = qrcode(0, 'M');
+  qr.addData(target);
+  qr.make();
+  document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+  document.getElementById('url').textContent = target.replace(/^https?:\/\//, '').replace(/\/$/, '');
+</script>
+</body>
+</html>

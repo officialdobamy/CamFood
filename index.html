@@ -154,6 +154,11 @@
   .placed-actions{width:100%;margin-top:20px;opacity:0}
   .ghost{width:100%;height:48px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px #E4DDD4;font-weight:700;transition:transform .15s,background .2s}
   .ghost:hover{background:#FFF7EE}
+  a.ghost{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit;margin-bottom:10px}
+  a.ghost svg{width:18px;height:18px}
+  a.ghost[hidden]{display:none}
+  .privacy{position:absolute;left:32px;top:840px;width:476px;text-align:center;font-size:11px;line-height:1.5;color:var(--muted)}
+  .privacy a{color:inherit;font-weight:700}
   .ghost:active{transform:scale(.98)}
 
   .toast{
@@ -244,6 +249,7 @@
     </div>
 
     <button class="cta" id="placeBtn" type="button">Save order</button>
+    <p class="privacy">Your name and phone are used only for this order. <a href="privacy.html">Privacy</a></p>
   </section>
 
   <!-- ============ ORDER PLACED ============ -->
@@ -269,6 +275,10 @@
         <div class="row total"><span>Total</span><span id="pTotal">—</span></div>
       </div>
       <div class="placed-actions rise" style="animation-delay:1.6s">
+        <a class="ghost" id="waBtn" href="#" target="_blank" rel="noopener" hidden>
+          <svg viewBox="0 0 24 24" fill="#25D366" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 2 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.1z"/></svg>
+          Message the seller (to change or cancel)
+        </a>
         <button class="ghost" id="again" type="button">Make another pre-order</button>
       </div>
     </div>
@@ -291,6 +301,7 @@
   // The menu is posted from admin.html and saved in Supabase (menus table, one row per pickup day).
   let MENU = null;   // { name, items, unit, bundleQty, bundlePrice, place }
   let NEXT = null;   // the menu after tomorrow's, if already posted (shown on slide 2)
+  let SELLER_WA = '';  // seller's WhatsApp, digits after +60 (set in admin.html)
   const CUTOFF_HOUR = 19;      // last orders for tomorrow at 7pm Malaysia time, checked again on the server
   const MAX_BUNGKUS = 20;
   const PICKUP_SLOTS = ['19:00', '19:30', '20:00', '20:30'];
@@ -394,6 +405,7 @@
       const map = Object.fromEntries((await r.json()).map(row => [row.key, row.value]));
       $('#photo1').src = map.photo_menu || DEFAULT_PHOTOS.menu;
       $('#photo2').src = map.photo_soon || DEFAULT_PHOTOS.soon;
+      SELLER_WA = String(map.whatsapp || '').replace(/[^0-9]/g, '');
     } catch (e) {
       $('#photo1').src = DEFAULT_PHOTOS.menu;
       $('#photo2').src = DEFAULT_PHOTOS.soon;
@@ -565,6 +577,12 @@
       $('#pBungkus').textContent = j.bungkus + ' bungkus';
       $('#pWhen').textContent = 'Tomorrow, ' + j.pickup_time + ' · ' + j.pickup_place;
       $('#pTotal').textContent = money(j.total_rm);
+      const wa = $('#waBtn');
+      if (SELLER_WA) {
+        const msg = `Hi, about my CamFood order ${j.order_code} (${j.bungkus} bungkus, ${j.pickup_time}, ${money(j.total_rm)}): `;
+        wa.href = 'https://wa.me/60' + SELLER_WA + '?text=' + encodeURIComponent(msg);
+        wa.hidden = false;
+      } else wa.hidden = true;
       show('placed');
     } catch (e) {
       toast(e.message || 'Could not save your order. Please try again.');

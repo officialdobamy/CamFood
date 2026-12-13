@@ -7,7 +7,9 @@ Dinner pre-orders for students. Students order tomorrow's dinner on `index.html`
 | File | What it is |
 | --- | --- |
 | `index.html` | Student order page: menu slider, order form, live total, receipt |
-| `admin.html` | Seller control panel: menu form, cooking count per pickup slot, orders with picked up / paid / cancelled ticks, CSV download, slide photos |
+| `privacy.html` | Privacy notice for students (PDPA 2010) |
+| `poster.html` | Printable A4 poster with a QR code to the order page (links to the site it is opened from) |
+| `admin.html` | Seller control panel: menu form, cooking count per pickup slot, orders with picked up / paid / cancelled ticks, CSV download, your WhatsApp number, slide photos |
 | `assets/` | Slide photos used when none is uploaded |
 | `supabase/functions/create-order/` | The order function: checks the order, closes at 7 PM, prices it from the saved menu, saves it |
 | `supabase/migrations/` | Database changes |
