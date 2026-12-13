@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CamFood · Admin</title>
+<style>
+  :root{--orange:#FF9B50;--yellow:#FFD95A;--ink:#1E1E1E;--muted:#6B655F;--black:#262626;--shadow:0 8px 20px rgba(60,40,10,.12);--err:#C23B2A;--ok:#1E7A3C}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#F4EFE9;min-height:100vh}
+  header{background:linear-gradient(180deg,var(--orange),var(--yellow));padding:20px 28px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:21px;font-weight:800}
+  main{max-width:980px;margin:0 auto;padding:22px 18px 60px;display:grid;gap:18px}
+  .card{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:18px}
+  .card h2{font-size:16px;font-weight:800;margin-bottom:6px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  label.field{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
+  input[type=email],input[type=password]{height:42px;border:0;border-radius:10px;background:#F2F2F7;padding:0 12px;font:inherit;font-size:15px;color:var(--ink);outline:none;min-width:240px}
+  input:focus{box-shadow:0 0 0 2px #007AFF}
+  .btn{height:42px;padding:0 16px;border-radius:12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;border:0;transition:transform .15s,background .2s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.dark{background:var(--black);color:#fff}
+  .btn.dark:hover:not(:disabled){background:#111}
+  .btn.ghost{background:#fff;box-shadow:inset 0 0 0 1.5px #E4DDD4}
+  .btn.ghost:hover:not(:disabled){background:#FFF7EE}
+  .status{font-size:13px;color:var(--muted);min-height:20px}
+  .status.ok{color:var(--ok)} .status.err{color:var(--err)}
+  .hidden{display:none !important}
+  .prev{width:100%;max-width:360px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#EFE9E2;margin:10px 0}
+  .prev img{width:100%;height:100%;object-fit:cover;display:block}
+  .photos{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:720px){.photos{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #EFE9E2;white-space:nowrap}
+  th{font-size:12px;color:var(--muted);font-weight:700}
+  .scroll{overflow-x:auto}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#F2F2F7}
+  .pill.sent{background:#E3F6EA;color:var(--ok)} .pill.failed{background:#FBE5E2;color:var(--err)}
+</style>
+</head>
+<body>
+<header>
+  <h1>CamFood · Admin</h1>
+  <div class="row hidden" id="whoBar">
+    <span id="who" style="font-size:13px"></span>
+    <button class="btn ghost" id="logout" type="button">Log out</button>
+  </div>
+</header>
+
+<main>
+  <!-- Login -->
+  <section class="card" id="loginCard">
+    <h2>Sign in</h2>
+    <p class="hint">Only staff accounts added to the admins table can sign in.</p>
+    <form id="loginForm" class="row" style="margin-top:12px" autocomplete="on">
+      <label class="field">Email<input type="email" id="email" required autocomplete="username"></label>
+      <label class="field">Password<input type="password" id="password" required autocomplete="current-password"></label>
+      <button class="btn dark" type="submit" id="loginBtn">Sign in</button>
+    </form>
+    <p class="status" id="loginStatus" role="status"></p>
+  </section>
+
+  <!-- Everything below needs a sign-in -->
+  <div id="adminArea" class="hidden" style="display:grid;gap:18px">
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2>Orders</h2>
+          <p class="hint">Newest first. Customer details are personal data: do not share this page.</p>
+        </div>
+        <button class="btn ghost" id="refreshOrders" type="button">Refresh</button>
+      </div>
+      <p class="status" id="ordersStatus" role="status" style="margin:10px 0"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Order ID</th><th>Name</th><th>Phone</th><th>Bungkus</th><th>Pickup</th><th>Total</th><th>Date</th><th>SMS</th><th>Sheet</th></tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Slide photos</h2>
+      <p class="hint">Each photo is cropped to 16:9, the same shape as the advert. Changes show on the pre-order page straight away.</p>
+      <div class="photos" style="margin-top:14px">
+        <div>
+          <h2 style="font-size:14px">Slide 1 · Today's menu</h2>
+          <div class="prev"><img id="prev1" alt="Slide 1 photo"></div>
+          <input type="file" accept="image/*" data-slot="photo_menu">
+        </div>
+        <div>
+          <h2 style="font-size:14px">Slide 2 · Coming soon</h2>
+          <div class="prev"><img id="prev2" alt="Slide 2 photo"></div>
+          <input type="file" accept="image/*" data-slot="photo_soon">
+        </div>
+      </div>
+      <p class="status" id="photoStatus" role="status" style="margin-top:12px"></p>
+    </section>
+  </div>
+</main>
+
+<script>
+  // Public project settings (publishable anon key only). Safe to share.
+  window.CAMFOOD_CONFIG = { url: 'https://toplumdcspunpiwgqwdp.supabase.co', anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvcGx1bWRjc3B1bnBpd2dxd2RwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNTk3MzUsImV4cCI6MjExMjYzNTczNX0.doPcJt-EzIalCqc_CYgPkH6z15r-P3DhIW_K23RWt4c' };
+</script>
+<script>
+  const CFG = window.CAMFOOD_CONFIG;
+  const BUCKET = 'menu-photos';
+  const KEY = 'camfood-admin-session';
+  // Browser storage can be blocked (for example when the page runs from a data: link). Fall back to memory.
+  const mem = {};
+  const safeStore = {
+    get: k => { try { return sessionStorage.getItem(k); } catch (e) { return mem[k] ?? null; } },
+    set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
+    remove: k => { try { sessionStorage.removeItem(k); } catch (e) { delete mem[k]; } }
+  };
+  let session = null;   // { access_token, refresh_token, expires_at, user }
+
+  const $ = s => document.querySelector(s);
+  const money = n => 'RM ' + Number(n).toFixed(2);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function setStatus(el, msg, cls) { el.textContent = msg; el.className = 'status ' + (cls || ''); }
+
+  /* ---------- Auth (Supabase Auth over REST, no extra library) ---------- */
+  function saveSession(s) {
+    session = s;
+    if (s) safeStore.set(KEY, JSON.stringify(s)); else safeStore.remove(KEY);
+  }
+  async function signIn(email, password) {
+    const r = await fetch(`${CFG.url}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CFG.anonKey },
+      body: JSON.stringify({ email, password })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error_description || j.msg || 'Sign-in failed');
+    saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + j.expires_in * 1000, user: j.user });
+  }
+  async function refreshIfNeeded() {
+    if (!session) return false;
+    if (session.expires_at - Date.now() > 60000) return true;
+    const r = await fetch(`${CFG.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CFG.anonKey },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    if (!r.ok) { saveSession(null); return false; }
+    const j = await r.json();
+    saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + j.expires_in * 1000, user: j.user });
+    return true;
+  }
+  function authHeaders(extra = {}) {
+    return { apikey: CFG.anonKey, Authorization: 'Bearer ' + session.access_token, ...extra };
+  }
+  function showAdmin(on) {
+    $('#loginCard').classList.toggle('hidden', on);
+    $('#adminArea').classList.toggle('hidden', !on);
+    $('#whoBar').classList.toggle('hidden', !on);
+    if (on) $('#who').textContent = session.user?.email || '';
+  }
+
+  /* ---------- Orders ---------- */
+  async function loadOrders() {
+    setStatus($('#ordersStatus'), 'Loading…');
+    const r = await fetch(`${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=300`, { headers: authHeaders() });
+    if (r.status === 401 || r.status === 403) { setStatus($('#ordersStatus'), 'This account is not an admin.', 'err'); return; }
+    if (!r.ok) { setStatus($('#ordersStatus'), 'Could not load orders (' + r.status + ').', 'err'); return; }
+    const rows = await r.json();
+    $('#ordersBody').innerHTML = rows.length ? rows.map(o => `
+      <tr>
+        <td><b>${esc(o.order_code)}</b></td>
+        <td>${esc(o.customer_name)}</td>
+        <td>${esc(o.phone)}</td>
+        <td>${esc(o.bungkus)}</td>
+        <td>${esc(o.pickup_time.slice(0,5))} · ${esc(o.pickup_place)}</td>
+        <td>${money(o.total_rm)}</td>
+        <td>${esc(o.order_date)}</td>
+        <td><span class="pill ${esc(o.sms_status)}">${esc(o.sms_status)}</span></td>
+        <td><span class="pill ${esc(o.sheet_status)}">${esc(o.sheet_status)}</span></td>
+      </tr>`).join('')
+      : '<tr><td colspan="9" class="hint">No orders yet.</td></tr>';
+    setStatus($('#ordersStatus'), rows.length + ' order(s) loaded.', 'ok');
+  }
+
+  /* ---------- Photos ---------- */
+  async function loadPhotoPreviews() {
+    const r = await fetch(`${CFG.url}/rest/v1/site_settings?select=key,value`, { headers: authHeaders() });
+    if (!r.ok) return;
+    const map = Object.fromEntries((await r.json()).map(x => [x.key, x.value]));
+    $('#prev1').src = map.photo_menu || 'assets/hero-food.jpg';
+    $('#prev2').src = map.photo_soon || 'assets/nasi-lemak-ad.webp';
+  }
+  // Crop to 16:9 from the centre and compress to JPEG before upload.
+  function cropToBlob(file) {
+    const W = 1200, H = 675;
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That file could not be read. Try a JPG or PNG.'));
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const scale = Math.max(W / img.width, H / img.height);
+        const sw = W / scale, sh = H / scale;
+        c.getContext('2d').drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+        c.toBlob(b => b ? resolve(b) : reject(new Error('Could not prepare the photo')), 'image/jpeg', 0.86);
+      };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  async function uploadPhoto(slot, file) {
+    const st = $('#photoStatus');
+    setStatus(st, 'Uploading…');
+    const blob = await cropToBlob(file);
+    const path = `${slot}-${Date.now()}.jpg`;
+    // 1. Upload the file to the photo bucket.
+    let r = await fetch(`${CFG.url}/storage/v1/object/${BUCKET}/${path}`, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }),
+      body: blob
+    });
+    if (!r.ok) throw new Error('Upload failed (' + r.status + ')');
+    const publicUrl = `${CFG.url}/storage/v1/object/public/${BUCKET}/${path}`;
+    // 2. Point the page's setting at the new photo.
+    r = await fetch(`${CFG.url}/rest/v1/site_settings?key=eq.${slot}`, {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({ value: publicUrl, updated_at: new Date().toISOString() })
+    });
+    if (!r.ok) throw new Error('Saved the photo but could not update the page (' + r.status + ')');
+    if (slot === 'photo_menu') $('#prev1').src = publicUrl; else $('#prev2').src = publicUrl;
+    setStatus(st, 'Photo updated. Reload the pre-order page to see it.', 'ok');
+  }
+
+  /* ---------- Events ---------- */
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#loginBtn');
+    btn.disabled = true;
+    setStatus($('#loginStatus'), 'Signing in…');
+    try {
+      await signIn($('#email').value.trim(), $('#password').value);
+      $('#password').value = '';
+      setStatus($('#loginStatus'), '');
+      showAdmin(true);
+      await Promise.all([loadOrders(), loadPhotoPreviews()]);
+    } catch (err) {
+      setStatus($('#loginStatus'), err.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#logout').addEventListener('click', () => { saveSession(null); showAdmin(false); });
+  $('#refreshOrders').addEventListener('click', async () => {
+    if (await refreshIfNeeded()) loadOrders();
+    else { showAdmin(false); setStatus($('#loginStatus'), 'Your session ended. Please sign in again.', 'err'); }
+  });
+  document.querySelectorAll('input[type=file][data-slot]').forEach(input => {
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      if (!file) return;
+      try {
+        if (!(await refreshIfNeeded())) throw new Error('Your session ended. Please sign in again.');
+        await uploadPhoto(input.dataset.slot, file);
+      } catch (err) {
+        setStatus($('#photoStatus'), err.message, 'err');
+      } finally {
+        input.value = '';
+      }
+    });
+  });
+
+  /* ---------- Start: reuse the session of this tab, if any ---------- */
+  (async function start() {
+    try { session = JSON.parse(safeStore.get(KEY) || 'null'); } catch (e) { session = null; }
+    if (session && await refreshIfNeeded()) {
+      showAdmin(true);
+      await Promise.all([loadOrders(), loadPhotoPreviews()]);
+    }
+  })();
+</script>
+</body>
+</html>
